@@ -4,6 +4,9 @@ Checks **JustJoin.it**, **NoFluffJobs**, **LinkedIn** and **Indeed** every hour.
 title, seniority, location and **requirements**, and sends only new matches to your Telegram.
 Runs free on GitHub Actions; no server is needed.
 
+LinkedIn and Indeed are scraped with [JobSpy](https://pypi.org/project/python-jobspy/) (`python-jobspy`),
+an open-source library. JustJoin.it and NoFluffJobs are read from the JSON their websites use.
+
 ```
 config.yaml ─► fetch newest listings ─► skip already seen (seen_jobs.json)
             ─► prefilter (title / seniority / city)  ─► download offer details
@@ -22,6 +25,13 @@ Example message:
 🔗 Open on JustJoin.it · 20 min ago
 ```
 
+**Quick start (about 10 minutes):** create a Telegram bot (step 1), fork this repo, put your own stack
+and city into `config.yaml`, add two secrets, and turn on Actions (step 3). You don't need to run
+anything on your computer.
+
+> The `config.yaml` in this repo is set up for **my** search (React / full-stack, junior–mid, Wrocław or
+> remote). Change it before your first run, or you'll get my alerts instead of yours.
+
 ---
 
 ## 1. Create the Telegram bot (2 min)
@@ -32,15 +42,35 @@ Example message:
 4. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` in a browser and copy the number in
    `"chat":{"id": … }`. That's your **chat ID**.
 
-## 2. Test locally on Windows
+## 2. Test locally (optional)
+
+You need Python 3.10 or newer. Use the tab that matches your system.
+
+**Windows (PowerShell)**
 
 ```powershell
-cd C:\IT\job-scraper
+git clone https://github.com/L1smer/job-scraper.git
+cd job-scraper
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 copy .env.example .env        # then put your token + chat ID into .env
+```
 
+**macOS / Linux**
+
+```bash
+git clone https://github.com/L1smer/job-scraper.git
+cd job-scraper
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env          # then put your token + chat ID into .env
+```
+
+Then, on any system:
+
+```bash
 python -m scraper.main --dry-run -v    # prints matches, sends nothing, logs why offers were skipped
 python -m scraper.main                 # real run -> messages in Telegram
 python -m pytest -q                    # offline tests
@@ -50,27 +80,34 @@ The dry run also writes `seen_jobs.json`. Delete it if you want the next run to 
 
 ## 3. Run it every hour on GitHub
 
-0. **One manual step:** move `job-alerts.yml` from the project root into `.github\workflows\`.
-   That folder already exists.
-   ```powershell
-   move job-alerts.yml .github\workflows\job-alerts.yml
-   ```
-1. Create a new repo on GitHub, e.g. `job-scraper`. **Private** is fine.
-2. Push this folder:
-   ```powershell
-   git init
-   git add .
-   git commit -m "Job alerts"
-   git branch -M main
-   git remote add origin https://github.com/L1smer/job-scraper.git
-   git push -u origin main
-   ```
-3. In the repo, go to **Settings → Secrets and variables → Actions → New repository secret** and add:
+### Option A: fork (easiest)
+
+1. Click **Fork** at the top of this page. A fork of a public repo is public too; if you want a
+   private copy, use option B.
+2. In your fork, delete `seen_jobs.json` so your bot starts with a clean history, and edit
+   `config.yaml` (see [step 4](#4-tune-the-filters-configyaml)). You can do both in the GitHub web editor.
+3. Go to **Settings → Secrets and variables → Actions → New repository secret** and add:
    - `TELEGRAM_BOT_TOKEN`
    - `TELEGRAM_CHAT_ID`
 4. Go to **Settings → Actions → General → Workflow permissions** and select **Read and write permissions**.
    The bot needs this to commit `seen_jobs.json`.
-5. Go to **Actions → job-alerts → Run workflow** to test it now. After that it runs at :17 every hour.
+5. Open the **Actions** tab. GitHub turns workflows off in new forks, so click
+   **I understand my workflows, go ahead and enable them**.
+6. Go to **Actions → job-alerts → Run workflow** to test it now. After that it runs at :17 every hour.
+
+### Option B: your own (private) repo
+
+1. Create a new, empty repo on GitHub, e.g. `job-scraper`. **Private** is fine.
+2. Clone this repo and push it to yours. Replace `<you>` with your GitHub username:
+   ```bash
+   git clone https://github.com/L1smer/job-scraper.git
+   cd job-scraper
+   git rm seen_jobs.json             # start with a clean history
+   git commit -m "Start fresh"
+   git remote set-url origin https://github.com/<you>/job-scraper.git
+   git push -u origin main
+   ```
+3. Edit `config.yaml`, then do steps 3, 4 and 6 from option A. Actions are already on in a new repo.
 
 After each run the workflow commits `seen_jobs.json`, so offers are never sent twice.
 The bot commits to the repo every hour, so run `git pull` before you push your own changes.
@@ -139,6 +176,15 @@ search box) and `sources.jobspy.searches`.
   (`javascript`, `mobile`).
 - **Too many or too few alerts.** Run `python -m scraper.main --dry-run -v` locally. The log shows
   the reason each offer was skipped.
+
+- **You'd rather get alerts by email, Discord or Slack.** Only Telegram is built in. All sending
+  happens in `scraper/notify.py`, so that's the one file to change.
+
+## Use it responsibly
+
+This is a personal tool. Keep the schedule hourly and `results_wanted` small. LinkedIn and Indeed
+don't allow scraping in their terms of service, so use those sources at your own risk, and don't
+turn this into a service that scrapes on behalf of other people.
 
 ## Files
 
